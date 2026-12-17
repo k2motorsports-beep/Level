@@ -177,7 +177,7 @@ const KNOWN={
  wall:{front:{f:[0,0,1]},rear:{f:[0,0,-1]},left:{r:[0,0,-1]},right:{r:[0,0,1]}}
 };
 
-let g=null,last=0,jolt=0,H=null,LV={s:false,f:false},demo=false,dP=0,dR=0,zeroing=null;
+let g=null,last=0,jolt=0,H=null,bubD=99,LV={s:false,f:false},demo=false,dP=0,dR=0,zeroing=null;
 
 function snapUp(v){
  const a=v.map(Math.abs),i=a.indexOf(Math.max(...a)),u=[0,0,0];u[i]=Math.sign(v[i])||1;return u;
@@ -229,6 +229,7 @@ function render(){
  const fo=S.mode==='front',sOk=fo||LV.s,fOk=LV.f;
  // bubble moves toward the high side
  const sc=x=>Math.sign(x)*Math.pow(Math.min(1,Math.abs(x)/4),0.7)*62;
+ bubD=Math.hypot(fo?0:sc(r),sc(p));
  $('bub').setAttribute('cx',fo?200:200+sc(r));$('bub').setAttribute('cy',275-sc(p));
  $('bub').setAttribute('stroke',sOk&&fOk?'var(--ok)':'var(--act)');
  const lo=r>0?'driver':'curb';
@@ -397,7 +398,9 @@ function onMotion(e){
  if(g&&jolt<15&&(Math.abs(len(v)-len(g))>1.5||dot(norm(v),norm(g))<0.9976)){jolt++;last=now;return}
  jolt=0;
  // time-based smoothing, about S.smooth seconds to settle most of the way
- g=g?g.map((x,i)=>x+(1-Math.exp(-dt/(parseFloat(S.smooth)||1.5)))*(v[i]-x)):v;
+ // fast (0.25 s) while the bubble is outside the bullseye, your Smoothing setting once it is inside
+ const slow=parseFloat(S.smooth)||1.5,k=Math.max(0,Math.min(1,(bubD-14)/12)),tau=slow+(0.25-slow)*k;
+ g=g?g.map((x,i)=>x+(1-Math.exp(-dt/tau))*(v[i]-x)):v;
  last=performance.now();
  if(demo){demo=false;msgs()}
  if(zeroing){zeroing.sum=zeroing.sum.map((x,i)=>x+v[i]);zeroing.n++}
