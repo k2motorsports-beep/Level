@@ -60,8 +60,8 @@ ol{padding-left:20px;margin:6px 0}
  <circle cx="200" cy="18" r="9" fill="var(--line)"/>
  <rect x="188" y="56" width="24" height="24" rx="4" fill="var(--panel)" stroke="var(--line)" stroke-width="3"/>
  <rect x="100" y="110" width="200" height="330" rx="18" fill="var(--body)" stroke="var(--line)" stroke-width="3"/>
- <rect x="84" y="270" width="18" height="62" rx="5" fill="var(--line)"/>
- <rect x="298" y="270" width="18" height="62" rx="5" fill="var(--line)"/>
+ <g id="ax1" fill="var(--line)"><rect x="84" y="270" width="18" height="62" rx="5"/><rect x="298" y="270" width="18" height="62" rx="5"/></g>
+ <g id="ax2" fill="var(--line)" style="display:none"><rect x="84" y="236" width="18" height="56" rx="5"/><rect x="298" y="236" width="18" height="56" rx="5"/><rect x="84" y="300" width="18" height="56" rx="5"/><rect x="298" y="300" width="18" height="56" rx="5"/></g>
  <circle cx="200" cy="275" r="84" fill="var(--vial)" stroke="var(--line)" stroke-width="3"/>
  <circle cx="200" cy="275" r="20" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="4 4"/>
  <line x1="116" y1="275" x2="284" y2="275" stroke="var(--line)" stroke-width="1" opacity=".6"/>
@@ -70,12 +70,12 @@ ol{padding-left:20px;margin:6px 0}
  <text x="200" y="465" text-anchor="middle" font-size="15" fill="var(--dim)">rear</text>
  <text x="76" y="230" text-anchor="end" font-size="15" fill="var(--dim)">driver</text>
  <text x="324" y="230" font-size="15" fill="var(--dim)">curb</text>
- <text id="tJack" x="222" y="74" font-size="20" font-weight="700" fill="var(--ink)"></text>
+ <text id="tJack" x="242" y="74" font-size="20" font-weight="700" fill="var(--ink)"></text>
  <text id="tL" x="76" y="306" text-anchor="end" font-size="20" font-weight="700" fill="var(--ink)"></text>
  <text id="tL2" x="76" y="328" text-anchor="end" font-size="15" fill="var(--dim)"></text>
  <text id="tR" x="324" y="306" font-size="20" font-weight="700" fill="var(--ink)"></text>
  <text id="tR2" x="324" y="328" font-size="15" fill="var(--dim)"></text>
- <text id="tJ2" x="222" y="96" font-size="15" fill="var(--dim)"></text>
+ <text id="tJ2" x="242" y="96" font-size="15" fill="var(--dim)"></text>
 </svg>
 </div>
 <p class="hint" id="hint">Scroll the page from outside the box.</p>
@@ -127,18 +127,20 @@ ol{padding-left:20px;margin:6px 0}
  <select id="mount"><option value="flat">Lying flat, screen up</option><option value="wall">Upright on a wall</option></select></label>
 <label id="dirL">Top of screen points toward
  <select id="dir"><option value="front">Front (hitch)</option><option value="rear">Rear</option><option value="left">Driver side</option><option value="right">Curb side</option><option value="learn">At an angle (V-nose wall): learn it</option></select></label>
+<label>Axles
+ <select id="axles"><option value="single">Single axle</option><option value="dual">Dual (tandem) axle</option></select></label>
 <label>Units
  <select id="unit"><option value="in">Inches</option><option value="cm">Centimeters</option></select></label>
 <label>Smoothing
  <select id="smooth"><option value="0.6">Light (quick to respond)</option><option value="1.5">Medium</option><option value="3">Heavy (steadiest)</option></select></label>
-<label>Level when within (<span class="u">in</span>)
+<label><span>Level when within (<span class="u">in</span>)</span>
  <input id="tol" type="number" inputmode="decimal" step="0.05" min="0"></label>
-<label>Wheel track, center to center (<span class="u">in</span>)
+<label><span>Wheel track, tire center to tire center (<span class="u">in</span>)</span>
  <input id="track" type="number" inputmode="decimal" step="1" min="1"></label>
-<label>Axle center to tongue jack (<span class="u">in</span>)
+<label><span><span id="jackL">Axle center to tongue jack</span> (<span class="u">in</span>)</span>
  <input id="jack" type="number" inputmode="decimal" step="1" min="1"></label>
 </div>
-<p class="sub">Measure your trailer and replace the starting values (80 in track, 180 in to the jack).</p>
+<p class="sub" id="measTxt"></p>
 <p class="sub" id="learnTxt">For a tablet on an angled wall: on level ground tap <b>Set zero</b>. Then raise the tongue jack until the nose is a few inches high (about 1.5&deg; or more) and tap <b>Learn front</b>. Lower it again and you're done.</p>
 <div class="row"><button id="bLearn">Learn front (nose raised)</button></div>
 </details>
@@ -148,7 +150,7 @@ ol{padding-left:20px;margin:6px 0}
 <ol>
 <li>Mount the tablet where it can't move, then park once on ground you know is level and tap <b>Set zero</b>. On an angled wall, also do the Learn front step in Setup.</li>
 <li>Working alone? Pair your earbuds with the tablet, tap <b>Start voice cues</b>, and it will tell you which way and how far, then say &ldquo;Stop&rdquo; when you reach level.</li>
-<li>Still hitched, raise the low side with blocks or ramps under its wheels until side to side reads level.</li>
+<li>Still hitched, raise the low side with blocks or ramps under its wheels (on a dual axle, under both tires on that side) until side to side reads level.</li>
 <li>Chock the wheels, unhitch, then run the tongue jack until front to back reads level.</li>
 <li>Lower stabilizer jacks last. They steady the trailer; they aren't for lifting it.</li>
 </ol>
@@ -159,7 +161,7 @@ ol{padding-left:20px;margin:6px 0}
 {
 const $=id=>document.getElementById(id);
 const KEY='trailerLevel.v1';
-const S={mount:'wall',dir:'learn',unit:'in',tol:0.25,track:80,jack:180,up:null,fwd:null,vfocus:'auto',mode:'both',vsound:'both',vrate:'1',vrem:'20',smooth:'1.5'};
+const S={mount:'wall',dir:'learn',unit:'in',tol:0.25,track:80,jack:180,up:null,fwd:null,vfocus:'auto',mode:'both',vsound:'both',vrate:'1',vrem:'20',smooth:'1.5',axles:'single'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -460,11 +462,14 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
 for(const [id,m] of [['mBoth','both'],['mFront','front']])$(id).addEventListener('click',()=>{if(S.mode===m)return;S.mode=m;save();setUI();if(V.on){V.task='init';V.allSaid=false;V.lvl={side:false,tongue:false}}});
 const conv=f=>v=>Math.round(v*f*100)/100;
 function setUI(){
- for(const k of ['mount','dir','unit','tol','track','jack','vfocus','vsound','vrate','vrem','smooth'])$(k).value=S[k];
+ for(const k of ['mount','dir','unit','tol','track','jack','axles','vfocus','vsound','vrate','vrem','smooth'])$(k).value=S[k];
  $('dirL').firstChild.textContent=DIRL[S.mount]+' ';
  document.querySelectorAll('.u').forEach(e=>e.textContent=S.unit);
  $('mBoth').setAttribute('aria-pressed',String(S.mode!=='front'));$('mFront').setAttribute('aria-pressed',String(S.mode==='front'));
  $('nSide').classList.toggle('off',S.mode==='front');
+ const two=S.axles==='dual';$('ax1').style.display=two?'none':'';$('ax2').style.display=two?'':'none';
+ $('jackL').textContent=two?'Tongue jack to midway between the axles':'Axle center to tongue jack';
+ $('measTxt').textContent=two?'Dual axle: measure the tongue jack distance from the jack to the point halfway between the two axles, since the trailer pivots there when you work the jack. Measure track width from the center of the left tire to the center of the right tire, the same as a single axle. When you raise the low side, put the blocks or ramp under both tires on that side.':'Measure track width from the center of the left tire to the center of the right tire, and the jack distance from the tongue jack to the center of the axle. Replace the starting values (80 in track, 180 in to the jack).';
  fit();
  $('where').textContent='Top view, front of trailer at top. '+($('mount').selectedOptions[0].text)+'.';
 }
@@ -475,8 +480,9 @@ for(const k of ['mount','dir','tol','track','jack'])$(k).addEventListener('chang
  zinfo();
  save();setUI();
 });
-for(const k of ['vfocus','vsound','vrate','vrem','smooth'])$(k).addEventListener('change',e=>{
+for(const k of ['vfocus','vsound','vrate','vrem','smooth','axles'])$(k).addEventListener('change',e=>{
  S[k]=e.target.value;save();
+ if(k==='axles')setUI();
  if(k==='vfocus'){V.task='init';V.allSaid=false}
 });
 $('unit').addEventListener('change',e=>{
