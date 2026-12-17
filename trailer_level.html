@@ -24,10 +24,12 @@ main{max-width:1240px;margin:0 auto;padding:12px 16px 24px;display:grid;grid-tem
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:4px 0 2px}
 .sub{color:var(--dim);margin:0 0 10px}
-#frame{width:min(100%,500px,calc(60vh*1.234));margin:8px auto 4px;border:2px solid var(--line);border-radius:14px;background:var(--panel);padding:4px}
+#frame{--ar:.9;width:min(100%,calc(min(55vh,400px)*var(--ar)));margin:8px auto 4px;border:2px solid var(--line);border-radius:14px;background:var(--panel);padding:4px}
 #frame.drag{border-style:dashed;border-color:var(--act)}
 #pic{width:100%;height:auto;display:block;touch-action:pan-y pinch-zoom}
 #frame.drag #pic{touch-action:none}
+.seg{display:flex;gap:0;margin:4px 0 8px}.seg button{flex:1;border-radius:0}.seg button:first-child{border-radius:10px 0 0 10px}.seg button:last-child{border-radius:0 10px 10px 0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.num.off{opacity:.45}
 .hint{text-align:center;color:var(--dim);font-size:14px;margin:0 0 8px}
 .status{font-size:clamp(22px,3vw,30px);font-weight:700;margin:6px 0 2px}
 .status.ok{color:var(--ok)}.status.act{color:var(--act)}
@@ -80,9 +82,13 @@ ol{padding-left:20px;margin:6px 0}
 </section>
 
 <section>
+<div class="seg" role="group" aria-label="What to level">
+ <button id="mBoth" aria-pressed="true">Level both ways</button>
+ <button id="mFront" aria-pressed="false">Front to back only</button>
+</div>
 <p class="status" id="status">Waiting for tilt sensor&hellip;</p>
 <div class="nums">
- <div class="num"><b id="vSide">&ndash;</b><span id="lSide">Side to side</span></div>
+ <div class="num" id="nSide"><b id="vSide">&ndash;</b><span id="lSide">Side to side</span></div>
  <div class="num"><b id="vFront">&ndash;</b><span id="lFront">Front to back</span></div>
 </div>
 <div id="msgs"></div>
@@ -151,7 +157,7 @@ ol{padding-left:20px;margin:6px 0}
 {
 const $=id=>document.getElementById(id);
 const KEY='trailerLevel.v1';
-const S={mount:'wall',dir:'learn',unit:'in',tol:0.25,track:80,jack:180,up:null,fwd:null,vfocus:'auto',vsound:'both',vrate:'1',vrem:'20'};
+const S={mount:'wall',dir:'learn',unit:'in',tol:0.25,track:80,jack:180,up:null,fwd:null,vfocus:'auto',mode:'both',vsound:'both',vrate:'1',vrem:'20'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -209,24 +215,24 @@ function render(){
  const trackIn=S.unit==='cm'?S.track/2.54:S.track, jackIn=S.unit==='cm'?S.jack/2.54:S.jack, tolIn=S.unit==='cm'?S.tol/2.54:S.tol;
  const side=trackIn*Math.tan(Math.abs(r)*Math.PI/180);
  const tong=jackIn*Math.tan(Math.abs(p)*Math.PI/180);
- const sOk=side<=tolIn,fOk=tong<=tolIn;
+ const fo=S.mode==='front',sOk=fo||side<=tolIn,fOk=tong<=tolIn;
  // bubble moves toward the high side
  const sc=x=>Math.sign(x)*Math.pow(Math.min(1,Math.abs(x)/4),0.7)*62;
- $('bub').setAttribute('cx',200+sc(r));$('bub').setAttribute('cy',275-sc(p));
+ $('bub').setAttribute('cx',fo?200:200+sc(r));$('bub').setAttribute('cy',275-sc(p));
  $('bub').setAttribute('stroke',sOk&&fOk?'var(--ok)':'var(--act)');
  const lo=r>0?'driver':'curb';
- $('tL').textContent=sOk?'Level':(lo==='driver'?'Raise '+fmt(side):'');
- $('tR').textContent=sOk?'Level':(lo==='curb'?'Raise '+fmt(side):'');
+ $('tL').textContent=fo?'':sOk?'Level':(lo==='driver'?fmt(side):'');
+ $('tR').textContent=fo?'':sOk?'Level':(lo==='curb'?fmt(side):'');
  $('tL').setAttribute('fill',sOk?'var(--ok)':'var(--act)');$('tR').setAttribute('fill',sOk?'var(--ok)':'var(--act)');
- $('tL2').textContent=!sOk&&lo==='driver'?'low side':'';$('tR2').textContent=!sOk&&lo==='curb'?'low side':'';
+ $('tL2').textContent=!sOk&&lo==='driver'?'raise here':'';$('tR2').textContent=!sOk&&lo==='curb'?'raise here':'';
  $('tJack').textContent=fOk?'Level':(p>0?'Lower ':'Raise ')+fmt(tong);
  $('tJack').setAttribute('fill',fOk?'var(--ok)':'var(--act)');
  $('tJ2').textContent='tongue jack';
  $('vSide').textContent=deg(r);
- $('lSide').textContent=Math.abs(r)<0.05?'Side to side':'Side to side, '+(r>0?'curb':'driver')+' side high';
+ $('lSide').textContent=fo?'Side to side (not leveling)':Math.abs(r)<0.05?'Side to side':'Side to side, '+(r>0?'curb':'driver')+' side high';
  $('vFront').textContent=deg(p);
  $('lFront').textContent=Math.abs(p)<0.05?'Front to back':'Front to back, nose '+(p>0?'high':'low');
- if(sOk&&fOk){st.textContent='Level';st.className='status ok'}
+ if(sOk&&fOk){st.textContent=fo?'Level front to back':'Level';st.className='status ok'}
  else if(!sOk){st.textContent='Raise the '+lo+' side '+fmt(side);st.className='status act'}
  else{st.textContent=(p>0?'Lower':'Raise')+' the tongue '+fmt(tong);st.className='status act'}
  if(demo)st.textContent+=' (demo)';
@@ -291,7 +297,7 @@ function coach(c){
   if(!V.cand[ax])V.cand[ax]=now;
   if(now-V.cand[ax]>(want?600:900)){V.lvl[ax]=want;V.cand[ax]=0;if(want)reached.push(ax)}
  }
- const f=S.vfocus;
+ const f=S.mode==='front'?'tongue':S.vfocus;
  let task=f==='side'?(V.lvl.side?null:'side'):f==='tongue'?(V.lvl.tongue?null:'tongue'):(!V.lvl.side?'side':!V.lvl.tongue?'tongue':null);
  const watched=f==='auto'?['side','tongue']:[f];
  const hit=reached.filter(a=>watched.includes(a));
@@ -423,11 +429,30 @@ document.addEventListener('visibilitychange',()=>{if(lock&&document.visibilitySt
 $('bFull').addEventListener('click',()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}});
 
 // settings
+// narrow the picture to just fit the longest amount text that can appear
+let VB=[-90,580];
+function fit(){
+ const pic=$('pic'),ids=['tL','tR','tL2','tR2','tJack','tJ2'],keep=ids.map(i=>$(i).textContent);
+ const big=(S.unit==='cm'?'88.8 cm':'88 7/8 in'),fo=S.mode==='front';
+ $('tL').textContent=$('tR').textContent=fo?'':big;$('tL2').textContent=$('tR2').textContent=fo?'':'raise here';
+ $('tJack').textContent='Lower '+big;$('tJ2').textContent='tongue jack';
+ let bb;try{bb=pic.getBBox()}catch(e){}
+ ids.forEach((i,n)=>$(i).textContent=keep[n]);
+ if(!bb||!bb.width)return;
+ const h=Math.ceil(Math.max(200-bb.x,bb.x+bb.width-200)+10);
+ VB=[200-h,2*h];pic.setAttribute('viewBox',VB[0]+' 0 '+VB[1]+' 470');
+ $('frame').style.setProperty('--ar',(VB[1]/470).toFixed(3));
+}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+for(const [id,m] of [['mBoth','both'],['mFront','front']])$(id).addEventListener('click',()=>{if(S.mode===m)return;S.mode=m;save();setUI();if(V.on){V.task='init';V.allSaid=false;V.lvl={side:false,tongue:false}}});
 const conv=f=>v=>Math.round(v*f*100)/100;
 function setUI(){
  for(const k of ['mount','dir','unit','tol','track','jack','vfocus','vsound','vrate','vrem'])$(k).value=S[k];
  $('dirL').firstChild.textContent=DIRL[S.mount]+' ';
  document.querySelectorAll('.u').forEach(e=>e.textContent=S.unit);
+ $('mBoth').setAttribute('aria-pressed',String(S.mode!=='front'));$('mFront').setAttribute('aria-pressed',String(S.mode==='front'));
+ $('nSide').classList.toggle('off',S.mode==='front');
+ fit();
  $('where').textContent='Top view, front of trailer at top. '+($('mount').selectedOptions[0].text)+'.';
 }
 for(const k of ['mount','dir','tol','track','jack'])$(k).addEventListener('change',e=>{
@@ -450,7 +475,7 @@ $('unit').addEventListener('change',e=>{
 const pic=$('pic');
 pic.addEventListener('pointermove',e=>{
  if(!demo||!(e.buttons&1))return;
- const b=pic.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*580-290,y=(e.clientY-b.top)/b.height*470-275;
+ const b=pic.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*VB[1]+VB[0]-200,y=(e.clientY-b.top)/b.height*470-275;
  dR=Math.max(-4,Math.min(4,x/62*4));dP=Math.max(-4,Math.min(4,-y/62*4));
 });
 pic.addEventListener('pointerdown',e=>{if(demo){pic.setPointerCapture(e.pointerId)}});
