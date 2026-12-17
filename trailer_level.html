@@ -129,6 +129,8 @@ ol{padding-left:20px;margin:6px 0}
  <select id="dir"><option value="front">Front (hitch)</option><option value="rear">Rear</option><option value="left">Driver side</option><option value="right">Curb side</option><option value="learn">At an angle (V-nose wall): learn it</option></select></label>
 <label>Units
  <select id="unit"><option value="in">Inches</option><option value="cm">Centimeters</option></select></label>
+<label>Smoothing
+ <select id="smooth"><option value="0.6">Light (quick to respond)</option><option value="1.5">Medium</option><option value="3">Heavy (steadiest)</option></select></label>
 <label>Level when within (<span class="u">in</span>)
  <input id="tol" type="number" inputmode="decimal" step="0.05" min="0"></label>
 <label>Wheel track, center to center (<span class="u">in</span>)
@@ -157,7 +159,7 @@ ol{padding-left:20px;margin:6px 0}
 {
 const $=id=>document.getElementById(id);
 const KEY='trailerLevel.v1';
-const S={mount:'wall',dir:'learn',unit:'in',tol:0.25,track:80,jack:180,up:null,fwd:null,vfocus:'auto',mode:'both',vsound:'both',vrate:'1',vrem:'20'};
+const S={mount:'wall',dir:'learn',unit:'in',tol:0.25,track:80,jack:180,up:null,fwd:null,vfocus:'auto',mode:'both',vsound:'both',vrate:'1',vrem:'20',smooth:'1.5'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -173,7 +175,7 @@ const KNOWN={
  wall:{front:{f:[0,0,1]},rear:{f:[0,0,-1]},left:{r:[0,0,-1]},right:{r:[0,0,1]}}
 };
 
-let g=null,last=0,demo=false,dP=0,dR=0,zeroing=null;
+let g=null,last=0,jolt=0,H=null,LV={s:false,f:false},demo=false,dP=0,dR=0,zeroing=null;
 
 function snapUp(v){
  const a=v.map(Math.abs),i=a.indexOf(Math.max(...a)),u=[0,0,0];u[i]=Math.sign(v[i])||1;return u;
@@ -211,11 +213,17 @@ function render(){
  if(!A){return}
  if(A.need){if(!render.o){$('setD').open=true;render.o=1}st.textContent=S.up?'Setup needed: raise the nose and tap Learn front':'Setup needed: on level ground, tap Set zero';st.className='status act';return}
  if(A.bad){st.textContent='Check setup: mounting and direction don\'t match how the tablet sits';st.className='status act';return}
- const {p,r}=A;
+ // hold the shown reading until it really moves, so the numbers don't flicker
+ const DB=demo?0:0.04;
+ if(!H)H={p:A.p,r:A.r};
+ if(Math.abs(A.p-H.p)>DB)H.p=A.p;if(Math.abs(A.r-H.r)>DB)H.r=A.r;
+ const p=H.p,r=H.r;
  const trackIn=S.unit==='cm'?S.track/2.54:S.track, jackIn=S.unit==='cm'?S.jack/2.54:S.jack, tolIn=S.unit==='cm'?S.tol/2.54:S.tol;
  const side=trackIn*Math.tan(Math.abs(r)*Math.PI/180);
  const tong=jackIn*Math.tan(Math.abs(p)*Math.PI/180);
- const fo=S.mode==='front',sOk=fo||side<=tolIn,fOk=tong<=tolIn;
+ // once level, stay level until it drifts clearly past the tolerance
+ LV.s=side<=tolIn*(LV.s?1.5:1);LV.f=tong<=tolIn*(LV.f?1.5:1);
+ const fo=S.mode==='front',sOk=fo||LV.s,fOk=LV.f;
  // bubble moves toward the high side
  const sc=x=>Math.sign(x)*Math.pow(Math.min(1,Math.abs(x)/4),0.7)*62;
  $('bub').setAttribute('cx',fo?200:200+sc(r));$('bub').setAttribute('cy',275-sc(p));
@@ -379,7 +387,12 @@ function onMotion(e){
  if(!a||a.x==null)return;
  const v=[a.x,a.y,a.z];
  if(len(v)<3)return;
- g=g?g.map((x,i)=>x+0.08*(v[i]-x)):v;
+ const now=performance.now(),dt=Math.min(0.25,last?(now-last)/1000:0.02);
+ // skip jolts (jack bumps, someone stepping in): a sample more than 4 deg off, or with gravity's size jumping, is a shake, not a tilt
+ if(g&&jolt<15&&(Math.abs(len(v)-len(g))>1.5||dot(norm(v),norm(g))<0.9976)){jolt++;last=now;return}
+ jolt=0;
+ // time-based smoothing, about S.smooth seconds to settle most of the way
+ g=g?g.map((x,i)=>x+(1-Math.exp(-dt/(parseFloat(S.smooth)||1.5)))*(v[i]-x)):v;
  last=performance.now();
  if(demo){demo=false;msgs()}
  if(zeroing){zeroing.sum=zeroing.sum.map((x,i)=>x+v[i]);zeroing.n++}
@@ -447,7 +460,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
 for(const [id,m] of [['mBoth','both'],['mFront','front']])$(id).addEventListener('click',()=>{if(S.mode===m)return;S.mode=m;save();setUI();if(V.on){V.task='init';V.allSaid=false;V.lvl={side:false,tongue:false}}});
 const conv=f=>v=>Math.round(v*f*100)/100;
 function setUI(){
- for(const k of ['mount','dir','unit','tol','track','jack','vfocus','vsound','vrate','vrem'])$(k).value=S[k];
+ for(const k of ['mount','dir','unit','tol','track','jack','vfocus','vsound','vrate','vrem','smooth'])$(k).value=S[k];
  $('dirL').firstChild.textContent=DIRL[S.mount]+' ';
  document.querySelectorAll('.u').forEach(e=>e.textContent=S.unit);
  $('mBoth').setAttribute('aria-pressed',String(S.mode!=='front'));$('mFront').setAttribute('aria-pressed',String(S.mode==='front'));
@@ -462,7 +475,7 @@ for(const k of ['mount','dir','tol','track','jack'])$(k).addEventListener('chang
  zinfo();
  save();setUI();
 });
-for(const k of ['vfocus','vsound','vrate','vrem'])$(k).addEventListener('change',e=>{
+for(const k of ['vfocus','vsound','vrate','vrem','smooth'])$(k).addEventListener('change',e=>{
  S[k]=e.target.value;save();
  if(k==='vfocus'){V.task='init';V.allSaid=false}
 });
