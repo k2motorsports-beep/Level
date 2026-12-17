@@ -60,8 +60,8 @@ ol{padding-left:20px;margin:6px 0}
  <circle cx="200" cy="18" r="9" fill="var(--line)"/>
  <rect x="188" y="56" width="24" height="24" rx="4" fill="var(--panel)" stroke="var(--line)" stroke-width="3"/>
  <rect x="100" y="110" width="200" height="330" rx="18" fill="var(--body)" stroke="var(--line)" stroke-width="3"/>
- <g id="ax1" fill="var(--line)"><rect x="84" y="270" width="18" height="62" rx="5"/><rect x="298" y="270" width="18" height="62" rx="5"/></g>
- <g id="ax2" fill="var(--line)" style="display:none"><rect x="84" y="236" width="18" height="56" rx="5"/><rect x="298" y="236" width="18" height="56" rx="5"/><rect x="84" y="300" width="18" height="56" rx="5"/><rect x="298" y="300" width="18" height="56" rx="5"/></g>
+ <g id="ax1" fill="var(--line)"><rect x="84" y="244" width="18" height="62" rx="5"/><rect x="298" y="244" width="18" height="62" rx="5"/></g>
+ <g id="ax2" fill="var(--line)" style="display:none"><rect x="84" y="215" width="18" height="56" rx="5"/><rect x="298" y="215" width="18" height="56" rx="5"/><rect x="84" y="279" width="18" height="56" rx="5"/><rect x="298" y="279" width="18" height="56" rx="5"/></g>
  <circle cx="200" cy="275" r="84" fill="var(--vial)" stroke="var(--line)" stroke-width="3"/>
  <circle cx="200" cy="275" r="20" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="4 4"/>
  <line x1="116" y1="275" x2="284" y2="275" stroke="var(--line)" stroke-width="1" opacity=".6"/>
@@ -209,6 +209,7 @@ function fmt(inch){
 }
 const deg=x=>Math.abs(x).toFixed(1)+'\u00b0';
 
+const MAXS=6,MAXT=30;// inches: side to side, tongue jack
 function render(){
  const A=angles();
  const st=$('status');
@@ -231,11 +232,13 @@ function render(){
  $('bub').setAttribute('cx',fo?200:200+sc(r));$('bub').setAttribute('cy',275-sc(p));
  $('bub').setAttribute('stroke',sOk&&fOk?'var(--ok)':'var(--act)');
  const lo=r>0?'driver':'curb';
- $('tL').textContent=fo?'':sOk?'Level':(lo==='driver'?fmt(side):'');
- $('tR').textContent=fo?'':sOk?'Level':(lo==='curb'?fmt(side):'');
+ // largest adjustment shown: beyond this, the trailer needs moving, not more blocks or jack
+ const fS=side>MAXS?'over '+fmt(MAXS):fmt(side),fT=tong>MAXT?'over '+fmt(MAXT):fmt(tong);
+ $('tL').textContent=fo?'':sOk?'Level':(lo==='driver'?fS:'');
+ $('tR').textContent=fo?'':sOk?'Level':(lo==='curb'?fS:'');
  $('tL').setAttribute('fill',sOk?'var(--ok)':'var(--act)');$('tR').setAttribute('fill',sOk?'var(--ok)':'var(--act)');
  $('tL2').textContent=!sOk&&lo==='driver'?'raise here':'';$('tR2').textContent=!sOk&&lo==='curb'?'raise here':'';
- $('tJack').textContent=fOk?'Level':(p>0?'Lower ':'Raise ')+fmt(tong);
+ $('tJack').textContent=fOk?'Level':(p>0?'Lower ':'Raise ')+fT;
  $('tJack').setAttribute('fill',fOk?'var(--ok)':'var(--act)');
  $('tJ2').textContent='tongue jack';
  $('vSide').textContent=deg(r);
@@ -243,11 +246,11 @@ function render(){
  $('vFront').textContent=deg(p);
  $('lFront').textContent=Math.abs(p)<0.05?'Front to back':'Front to back, nose '+(p>0?'high':'low');
  if(sOk&&fOk){st.textContent=fo?'Level front to back':'Level';st.className='status ok'}
- else if(!sOk){st.textContent='Raise the '+lo+' side '+fmt(side);st.className='status act'}
- else{st.textContent=(p>0?'Lower':'Raise')+' the tongue '+fmt(tong);st.className='status act'}
+ else if(!sOk){st.textContent='Raise the '+lo+' side '+fS;st.className='status act'}
+ else{st.textContent=(p>0?'Lower':'Raise')+' the tongue '+fT;st.className='status act'}
  if(demo)st.textContent+=' (demo)';
  $('frame').classList.toggle('drag',demo);$('hint').textContent=demo?'Demo: drag inside the orange box to tilt. Scroll from outside it.':'Scroll the page from outside the box.';
- coach({side,tong,lo,jdir:p>0?'lower':'raise',tolIn});
+ coach({side:Math.min(side,MAXS),tong:Math.min(tong,MAXT),lo,jdir:p>0?'lower':'raise',tolIn});
 }
 
 // ---------- voice cues (speech + beeps go to whatever audio output the tablet uses, e.g. Bluetooth earbuds) ----------
@@ -289,7 +292,7 @@ function tone(freq,dur,vol=0.25,at=0){
 const chime=()=>{tone(1320,0.16,0.3);tone(1760,0.3,0.3,0.17)};
 function instr(task,c,prefix){
  const p=prefix?prefix+' ':'',cap=/\.\s$/.test(p);
- const t=task==='side'?'raise the '+c.lo+' side, '+sayAmt(c.side)+'.':(c.jdir==='raise'?'raise':'lower')+' the tongue jack, '+sayAmt(c.tong)+'.';
+ const t=task==='side'?'raise the '+c.lo+' side, '+(c.side>=MAXS?'more than ':'')+sayAmt(c.side)+'.':(c.jdir==='raise'?'raise':'lower')+' the tongue jack, '+(c.tong>=MAXT?'more than ':'')+sayAmt(c.tong)+'.';
  return p+(cap?t.charAt(0).toUpperCase()+t.slice(1):t);
 }
 function coach(c){
@@ -448,9 +451,9 @@ $('bFull').addEventListener('click',()=>{try{document.fullscreenElement?document
 let VB=[-90,580];
 function fit(){
  const pic=$('pic'),ids=['tL','tR','tL2','tR2','tJack','tJ2'],keep=ids.map(i=>$(i).textContent);
- const big=(S.unit==='cm'?'88.8 cm':'88 7/8 in'),fo=S.mode==='front';
+ const big='over '+fmt(MAXS),bigT='over '+fmt(MAXT),fo=S.mode==='front';
  $('tL').textContent=$('tR').textContent=fo?'':big;$('tL2').textContent=$('tR2').textContent=fo?'':'raise here';
- $('tJack').textContent='Lower '+big;$('tJ2').textContent='tongue jack';
+ $('tJack').textContent='Lower '+bigT;$('tJ2').textContent='tongue jack';
  let bb;try{bb=pic.getBBox()}catch(e){}
  ids.forEach((i,n)=>$(i).textContent=keep[n]);
  if(!bb||!bb.width)return;
