@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trailer level</title>
+<meta name="claude:search" content="A trailer leveling screen that reads a tablet's tilt sensor and shows a top-down trailer with a bubble level. It tells you how many inches to raise the driver or curb side and how far to raise or lower the tongue jack. Settings cover mounting (flat or on a wall), wheel track and axle-to-jack distance, with a set-zero calibration.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11171a);--panel:light-dark(#eef1f2,#1b2327);--ink:light-dark(#13191c,#eef2f0);--dim:light-dark(#56636a,#9aa8ae);--body:light-dark(#d9dfe2,#2a353a);--line:light-dark(#9aa8ae,#4a5a61);--ok:light-dark(#4f8a12,#b7d33d);--act:light-dark(#c4520f,#ff8a3d);--vial:light-dark(#dbe9a6,#33401a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:48px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:1240px;margin:0 auto;padding:12px 16px 24px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:4px 0 2px}
+.sub{color:var(--dim);margin:0 0 10px}
+#pic{width:100%;height:auto;display:block;touch-action:none}
+.status{font-size:clamp(22px,3vw,30px);font-weight:700;margin:6px 0 2px}
+.status.ok{color:var(--ok)}.status.act{color:var(--act)}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
+.num{background:var(--panel);border-radius:12px;padding:12px 14px}
+.num b{display:block;font-size:clamp(30px,4.5vw,44px);line-height:1.05}
+.num span{color:var(--dim);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.note{background:var(--panel);border-radius:12px;padding:12px 14px;margin:10px 0;font-size:15px}
+.note.warn{border:2px solid var(--act)}
+.note code{font-size:14px;overflow-wrap:anywhere}
+details{background:var(--panel);border-radius:12px;padding:4px 14px;margin:10px 0}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+label{display:grid;gap:4px;margin:10px 0;font-size:15px;color:var(--dim)}
+select,input{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:100%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+ol{padding-left:20px;margin:6px 0}
+</style>
+<main>
+<section>
+<h1>Trailer level</h1>
+<p class="sub" id="where">Top view, front of trailer at top</p>
+<svg id="pic" viewBox="-90 0 580 470" role="img" aria-label="Top view of the trailer with a bubble level and lift amounts">
+ <g stroke="var(--line)" stroke-width="3" fill="none">
+  <path d="M200 18 L150 110 M200 18 L250 110"/>
+ </g>
+ <circle cx="200" cy="18" r="9" fill="var(--line)"/>
+ <rect x="188" y="56" width="24" height="24" rx="4" fill="var(--panel)" stroke="var(--line)" stroke-width="3"/>
+ <rect x="100" y="110" width="200" height="330" rx="18" fill="var(--body)" stroke="var(--line)" stroke-width="3"/>
+ <rect x="84" y="270" width="18" height="62" rx="5" fill="var(--line)"/>
+ <rect x="298" y="270" width="18" height="62" rx="5" fill="var(--line)"/>
+ <circle cx="200" cy="275" r="84" fill="var(--vial)" stroke="var(--line)" stroke-width="3"/>
+ <circle cx="200" cy="275" r="20" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="4 4"/>
+ <line x1="116" y1="275" x2="284" y2="275" stroke="var(--line)" stroke-width="1" opacity=".6"/>
+ <line x1="200" y1="191" x2="200" y2="359" stroke="var(--line)" stroke-width="1" opacity=".6"/>
+ <circle id="bub" cx="200" cy="275" r="17" fill="#fff" fill-opacity=".85" stroke="var(--ok)" stroke-width="4"/>
+ <text x="200" y="465" text-anchor="middle" font-size="15" fill="var(--dim)">rear</text>
+ <text x="76" y="230" text-anchor="end" font-size="15" fill="var(--dim)">driver</text>
+ <text x="324" y="230" font-size="15" fill="var(--dim)">curb</text>
+ <text id="tJack" x="222" y="74" font-size="20" font-weight="700" fill="var(--ink)"></text>
+ <text id="tL" x="76" y="306" text-anchor="end" font-size="20" font-weight="700" fill="var(--ink)"></text>
+ <text id="tL2" x="76" y="328" text-anchor="end" font-size="15" fill="var(--dim)"></text>
+ <text id="tR" x="324" y="306" font-size="20" font-weight="700" fill="var(--ink)"></text>
+ <text id="tR2" x="324" y="328" font-size="15" fill="var(--dim)"></text>
+ <text id="tJ2" x="222" y="96" font-size="15" fill="var(--dim)"></text>
+</svg>
+</section>
+
+<section>
+<p class="status" id="status">Waiting for tilt sensor&hellip;</p>
+<div class="nums">
+ <div class="num"><b id="vSide">&ndash;</b><span id="lSide">Side to side</span></div>
+ <div class="num"><b id="vFront">&ndash;</b><span id="lFront">Front to back</span></div>
+</div>
+<div id="msgs"></div>
+<div class="row">
+ <button class="pri" id="bZero">Set zero (on level ground)</button>
+ <button id="bClear">Clear zero</button>
+ <button id="bWake">Keep screen on</button>
+ <button id="bFull">Full screen</button>
+</div>
+<p class="sub" id="zinfo"></p>
+
+<details id="setD">
+<summary>Setup</summary>
+<div class="two">
+<label>Tablet mounting
+ <select id="mount"><option value="flat">Lying flat, screen up</option><option value="wall">Upright on a wall</option></select></label>
+<label id="dirL">Top of screen points toward
+ <select id="dir"><option value="front">Front (hitch)</option><option value="rear">Rear</option><option value="left">Driver side</option><option value="right">Curb side</option><option value="learn">At an angle (V-nose wall): learn it</option></select></label>
+<label>Units
+ <select id="unit"><option value="in">Inches</option><option value="cm">Centimeters</option></select></label>
+<label>Level when within (<span class="u">in</span>)
+ <input id="tol" type="number" inputmode="decimal" step="0.05" min="0"></label>
+<label>Wheel track, center to center (<span class="u">in</span>)
+ <input id="track" type="number" inputmode="decimal" step="1" min="1"></label>
+<label>Axle center to tongue jack (<span class="u">in</span>)
+ <input id="jack" type="number" inputmode="decimal" step="1" min="1"></label>
+</div>
+<p class="sub">Measure your trailer and replace the starting values (80 in track, 180 in to the jack).</p>
+<p class="sub" id="learnTxt">For a tablet on an angled wall: on level ground tap <b>Set zero</b>. Then raise the tongue jack until the nose is a few inches high (about 1.5&deg; or more) and tap <b>Learn front</b>. Lower it again and you're done.</p>
+<div class="row"><button id="bLearn">Learn front (nose raised)</button></div>
+</details>
+
+<details>
+<summary>How to level</summary>
+<ol>
+<li>Mount the tablet where it can't move, then park once on ground you know is level and tap <b>Set zero</b>. On an angled wall, also do the Learn front step in Setup.</li>
+<li>Still hitched, raise the low side with blocks or ramps under its wheels until side to side reads level.</li>
+<li>Chock the wheels, unhitch, then run the tongue jack until front to back reads level.</li>
+<li>Lower stabilizer jacks last. They steady the trailer; they aren't for lifting it.</li>
+</ol>
+</details>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='trailerLevel.v1';
+const S={mount:'wall',dir:'learn',unit:'in',tol:0.25,track:80,jack:180,up:null,fwd:null};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]);
+const norm=a=>{const l=len(a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const asinD=x=>Math.asin(Math.max(-1,Math.min(1,x)))*180/Math.PI;
+const DIRL={flat:'Top of screen points toward',wall:'Screen faces toward'};
+// a known horizontal trailer axis in device coordinates (x right, y top, z out of screen)
+const KNOWN={
+ flat:{front:{f:[0,1,0]},rear:{f:[0,-1,0]},left:{r:[0,-1,0]},right:{r:[0,1,0]}},
+ wall:{front:{f:[0,0,1]},rear:{f:[0,0,-1]},left:{r:[0,0,-1]},right:{r:[0,0,1]}}
+};
+
+let g=null,last=0,demo=false,dP=0,dR=0,zeroing=null;
+
+function snapUp(v){
+ const a=v.map(Math.abs),i=a.indexOf(Math.max(...a)),u=[0,0,0];u[i]=Math.sign(v[i])||1;return u;
+}
+function angles(){
+ if(demo)return{p:dP,r:dR,ok:true};
+ if(!g)return null;
+ const up=S.up?norm(S.up):(S.mount==='flat'?[0,0,1]:snapUp(g));
+ let k;
+ if(S.dir==='learn'){if(!S.fwd)return{need:true};k={f:S.fwd}}else k=KNOWN[S.mount][S.dir];
+ const v=k.f||k.r;
+ const h=[v[0]-up[0]*dot(v,up),v[1]-up[1]*dot(v,up),v[2]-up[2]*dot(v,up)];
+ if(len(h)<0.5)return{bad:true};
+ let F,R;
+ if(k.f){F=norm(h);R=cross(F,up)}else{R=norm(h);F=cross(up,R)}
+ const a=norm(g);
+ // the accelerometer reads "up" (+9.8 on z lying flat); an axis that rises picks up a positive share of it
+ return{p:asinD(dot(a,F)),r:asinD(dot(a,R)),ok:true};
+}
+
+const toU=inch=>S.unit==='cm'?inch*2.54:inch;
+function fmt(inch){
+ const v=Math.abs(inch);
+ if(S.unit==='cm')return (v*2.54).toFixed(1)+' cm';
+ let w=Math.floor(v),e=Math.round((v-w)*8);
+ if(e===8){w++;e=0}
+ let fr='';if(e){let n=e,d=8;while(n%2===0){n/=2;d/=2}fr=n+'/'+d}
+ return (w&&fr?w+' '+fr:w?String(w):fr||'0')+' in';
+}
+const deg=x=>Math.abs(x).toFixed(1)+'\u00b0';
+
+function render(){
+ const A=angles();
+ const st=$('status');
+ if(!A){return}
+ if(A.need){if(!render.o){$('setD').open=true;render.o=1}st.textContent=S.up?'Setup needed: raise the nose and tap Learn front':'Setup needed: on level ground, tap Set zero';st.className='status act';return}
+ if(A.bad){st.textContent='Check setup: mounting and direction don\'t match how the tablet sits';st.className='status act';return}
+ const {p,r}=A;
+ const trackIn=S.unit==='cm'?S.track/2.54:S.track, jackIn=S.unit==='cm'?S.jack/2.54:S.jack, tolIn=S.unit==='cm'?S.tol/2.54:S.tol;
+ const side=trackIn*Math.tan(Math.abs(r)*Math.PI/180);
+ const tong=jackIn*Math.tan(Math.abs(p)*Math.PI/180);
+ const sOk=side<=tolIn,fOk=tong<=tolIn;
+ // bubble moves toward the high side
+ const sc=x=>Math.sign(x)*Math.pow(Math.min(1,Math.abs(x)/4),0.7)*62;
+ $('bub').setAttribute('cx',200+sc(r));$('bub').setAttribute('cy',275-sc(p));
+ $('bub').setAttribute('stroke',sOk&&fOk?'var(--ok)':'var(--act)');
+ const lo=r>0?'driver':'curb';
+ $('tL').textContent=sOk?'Level':(lo==='driver'?'Raise '+fmt(side):'');
+ $('tR').textContent=sOk?'Level':(lo==='curb'?'Raise '+fmt(side):'');
+ $('tL').setAttribute('fill',sOk?'var(--ok)':'var(--act)');$('tR').setAttribute('fill',sOk?'var(--ok)':'var(--act)');
+ $('tL2').textContent=!sOk&&lo==='driver'?'low side':'';$('tR2').textContent=!sOk&&lo==='curb'?'low side':'';
+ $('tJack').textContent=fOk?'Level':(p>0?'Lower ':'Raise ')+fmt(tong);
+ $('tJack').setAttribute('fill',fOk?'var(--ok)':'var(--act)');
+ $('tJ2').textContent='tongue jack';
+ $('vSide').textContent=deg(r);
+ $('lSide').textContent=Math.abs(r)<0.05?'Side to side':'Side to side, '+(r>0?'curb':'driver')+' side high';
+ $('vFront').textContent=deg(p);
+ $('lFront').textContent=Math.abs(p)<0.05?'Front to back':'Front to back, nose '+(p>0?'high':'low');
+ if(sOk&&fOk){st.textContent='Level';st.className='status ok'}
+ else if(!sOk){st.textContent='Raise the '+lo+' side '+fmt(side);st.className='status act'}
+ else{st.textContent=(p>0?'Lower':'Raise')+' the tongue '+fmt(tong);st.className='status act'}
+ if(demo)st.textContent+=' (demo)';
+}
+
+function onMotion(e){
+ const a=e.accelerationIncludingGravity;
+ if(!a||a.x==null)return;
+ const v=[a.x,a.y,a.z];
+ if(len(v)<3)return;
+ g=g?g.map((x,i)=>x+0.08*(v[i]-x)):v;
+ last=performance.now();
+ if(demo){demo=false;msgs()}
+ if(zeroing){zeroing.sum=zeroing.sum.map((x,i)=>x+v[i]);zeroing.n++}
+}
+window.addEventListener('devicemotion',onMotion);
+
+function loop(){render();requestAnimationFrame(loop)}
+
+function msgs(){
+ const m=[];
+ if(!window.isSecureContext)m.push('<div class="note warn"><b>Tilt sensor is blocked on this address.</b> Chrome only shares motion data with secure pages. On the tablet, open <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code>, add <code>'+location.origin.replace(/[<>&"]/g,'')+'</code>, set it to Enabled and relaunch Chrome.</div>');
+ if(demo)m.push('<div class="note">No tilt sensor found here, so this is a demo: drag on the trailer to tilt it.</div>');
+ $('msgs').innerHTML=m.join('');
+}
+
+function zinfo(){$('zinfo').textContent=(S.up?'Zero is set from your level-ground calibration.':'No zero set: reading assumes the tablet sits square to the trailer.')+(S.dir==='learn'?(S.fwd?' Front direction learned.':' Front direction not learned yet.'):'')}
+
+function collect(btn,done){
+ if(!g){$('zinfo').textContent='No sensor data yet.';return}
+ zeroing={sum:[0,0,0],n:0};let t=3;btn.disabled=true;
+ const tick=()=>{
+  if(t>0){$('zinfo').textContent='Hold still\u2026 '+t;t--;setTimeout(tick,1000);return}
+  const z=zeroing;zeroing=null;btn.disabled=false;
+  if(z.n<5){$('zinfo').textContent='Not enough sensor data, try again.';return}
+  done(norm(z.sum));
+ };tick();
+}
+$('bZero').addEventListener('click',()=>{
+ if(demo){dP=0;dR=0;return}
+ collect($('bZero'),v=>{S.up=v;save();zinfo()});
+});
+$('bLearn').addEventListener('click',()=>{
+ if(demo)return;
+ if(!S.up){$('zinfo').textContent='Set zero on level ground first.';return}
+ collect($('bLearn'),v=>{
+  const up=S.up,d=dot(v,up),h=[v[0]-up[0]*d,v[1]-up[1]*d,v[2]-up[2]*d];
+  if(len(h)<0.025){$('zinfo').textContent='Not enough tilt. Raise the nose more (about 1.5\u00b0) and try again.';return}
+  S.fwd=norm(h);S.dir='learn';save();setUI();zinfo();
+ });
+});
+$('bClear').addEventListener('click',()=>{S.up=null;save();zinfo()});
+
+let lock=null;
+async function wake(){try{lock=await navigator.wakeLock.request('screen');$('bWake').textContent='Screen stays on';lock.addEventListener('release',()=>{$('bWake').textContent='Keep screen on'})}catch(e){$('bWake').textContent='Screen lock not available'}}
+$('bWake').addEventListener('click',wake);
+document.addEventListener('visibilitychange',()=>{if(lock&&document.visibilityState==='visible')wake()});
+$('bFull').addEventListener('click',()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}});
+
+// settings
+const conv=f=>v=>Math.round(v*f*100)/100;
+function setUI(){
+ for(const k of ['mount','dir','unit','tol','track','jack'])$(k).value=S[k];
+ $('dirL').firstChild.textContent=DIRL[S.mount]+' ';
+ document.querySelectorAll('.u').forEach(e=>e.textContent=S.unit);
+ $('where').textContent='Top view, front of trailer at top. '+($('mount').selectedOptions[0].text)+'.';
+}
+for(const k of ['mount','dir','tol','track','jack'])$(k).addEventListener('change',e=>{
+ S[k]=['tol','track','jack'].includes(k)?Math.max(0,parseFloat(e.target.value)||0):e.target.value;
+ if(k==='mount'){S.up=null;S.fwd=null}
+ if(k==='dir'&&S.dir!=='learn')S.fwd=null;
+ zinfo();
+ save();setUI();
+});
+$('unit').addEventListener('change',e=>{
+ const to=e.target.value;if(to===S.unit)return;
+ const c=conv(to==='cm'?2.54:1/2.54);S.tol=c(S.tol);S.track=c(S.track);S.jack=c(S.jack);S.unit=to;save();setUI();
+});
+
+// demo drag when there is no sensor
+const pic=$('pic');
+pic.addEventListener('pointermove',e=>{
+ if(!demo||!(e.buttons&1))return;
+ const b=pic.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*580-290,y=(e.clientY-b.top)/b.height*470-275;
+ dR=Math.max(-4,Math.min(4,x/62*4));dP=Math.max(-4,Math.min(4,-y/62*4));
+});
+pic.addEventListener('pointerdown',e=>{if(demo){pic.setPointerCapture(e.pointerId)}});
+
+// iOS needs a tap to allow motion; Android does not
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){
+ const b=document.createElement('button');b.textContent='Allow tilt sensor';b.className='pri';
+ b.addEventListener('click',()=>DeviceMotionEvent.requestPermission().then(()=>b.remove()).catch(()=>{}));
+ $('msgs').before(b);
+}
+
+setTimeout(()=>{if(!last){demo=true;dP=1.2;dR=-0.8;msgs()}},2500);
+setUI();zinfo();msgs();loop();
+}
+</script>
+</body>
+</html>
