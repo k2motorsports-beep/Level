@@ -24,7 +24,11 @@ main{max-width:1240px;margin:0 auto;padding:12px 16px 24px;display:grid;grid-tem
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:4px 0 2px}
 .sub{color:var(--dim);margin:0 0 10px}
-#pic{width:100%;height:auto;display:block;touch-action:none}
+#frame{width:min(100%,500px,calc(60vh*1.234));margin:8px auto 4px;border:2px solid var(--line);border-radius:14px;background:var(--panel);padding:4px}
+#frame.drag{border-style:dashed;border-color:var(--act)}
+#pic{width:100%;height:auto;display:block;touch-action:pan-y pinch-zoom}
+#frame.drag #pic{touch-action:none}
+.hint{text-align:center;color:var(--dim);font-size:14px;margin:0 0 8px}
 .status{font-size:clamp(22px,3vw,30px);font-weight:700;margin:6px 0 2px}
 .status.ok{color:var(--ok)}.status.act{color:var(--act)}
 .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
@@ -46,6 +50,7 @@ ol{padding-left:20px;margin:6px 0}
 <section>
 <h1>Trailer level</h1>
 <p class="sub" id="where">Top view, front of trailer at top</p>
+<div id="frame">
 <svg id="pic" viewBox="-90 0 580 470" role="img" aria-label="Top view of the trailer with a bubble level and lift amounts">
  <g stroke="var(--line)" stroke-width="3" fill="none">
   <path d="M200 18 L150 110 M200 18 L250 110"/>
@@ -70,6 +75,8 @@ ol{padding-left:20px;margin:6px 0}
  <text id="tR2" x="324" y="328" font-size="15" fill="var(--dim)"></text>
  <text id="tJ2" x="222" y="96" font-size="15" fill="var(--dim)"></text>
 </svg>
+</div>
+<p class="hint" id="hint">Scroll the page from outside the box.</p>
 </section>
 
 <section>
@@ -85,7 +92,27 @@ ol{padding-left:20px;margin:6px 0}
  <button id="bWake">Keep screen on</button>
  <button id="bFull">Full screen</button>
 </div>
+<div class="row">
+ <button class="pri" id="bVoice" aria-pressed="false">Start voice cues</button>
+ <button id="bTest">Test earbuds</button>
+</div>
+<p class="sub" id="vinfo">Spoken directions play through whatever the tablet is using for sound, so pair your Bluetooth earbuds with the tablet first.</p>
 <p class="sub" id="zinfo"></p>
+
+<details>
+<summary>Voice cues</summary>
+<div class="two">
+<label>Talk me through
+ <select id="vfocus"><option value="auto">Side to side, then tongue</option><option value="side">Side to side only</option><option value="tongue">Tongue jack only</option></select></label>
+<label>Sounds
+ <select id="vsound"><option value="both">Voice and closing-in beeps</option><option value="voice">Voice only</option></select></label>
+<label>Speaking speed
+ <select id="vrate"><option value="0.85">Slower</option><option value="1">Normal</option><option value="1.2">Faster</option></select></label>
+<label>Remind me every
+ <select id="vrem"><option value="10">10 seconds</option><option value="20">20 seconds</option><option value="0">Only when it changes</option></select></label>
+</div>
+<p class="sub">You hear what to do and how far, then a countdown as you get close (beeps speed up). When you reach level you hear a chime and &ldquo;Stop&rdquo;. If you go past it you hear &ldquo;Too far&rdquo; and which way to go back. Keep the screen on: Android stops the sound when the screen turns off.</p>
+</details>
 
 <details id="setD">
 <summary>Setup</summary>
@@ -112,6 +139,7 @@ ol{padding-left:20px;margin:6px 0}
 <summary>How to level</summary>
 <ol>
 <li>Mount the tablet where it can't move, then park once on ground you know is level and tap <b>Set zero</b>. On an angled wall, also do the Learn front step in Setup.</li>
+<li>Working alone? Pair your earbuds with the tablet, tap <b>Start voice cues</b>, and it will tell you which way and how far, then say &ldquo;Stop&rdquo; when you reach level.</li>
 <li>Still hitched, raise the low side with blocks or ramps under its wheels until side to side reads level.</li>
 <li>Chock the wheels, unhitch, then run the tongue jack until front to back reads level.</li>
 <li>Lower stabilizer jacks last. They steady the trailer; they aren't for lifting it.</li>
@@ -123,7 +151,7 @@ ol{padding-left:20px;margin:6px 0}
 {
 const $=id=>document.getElementById(id);
 const KEY='trailerLevel.v1';
-const S={mount:'wall',dir:'learn',unit:'in',tol:0.25,track:80,jack:180,up:null,fwd:null};
+const S={mount:'wall',dir:'learn',unit:'in',tol:0.25,track:80,jack:180,up:null,fwd:null,vfocus:'auto',vsound:'both',vrate:'1',vrem:'20'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -202,7 +230,143 @@ function render(){
  else if(!sOk){st.textContent='Raise the '+lo+' side '+fmt(side);st.className='status act'}
  else{st.textContent=(p>0?'Lower':'Raise')+' the tongue '+fmt(tong);st.className='status act'}
  if(demo)st.textContent+=' (demo)';
+ $('frame').classList.toggle('drag',demo);$('hint').textContent=demo?'Demo: drag inside the orange box to tilt. Scroll from outside it.':'Scroll the page from outside the box.';
+ coach({side,tong,lo,jdir:p>0?'lower':'raise',tolIn});
 }
+
+// ---------- voice cues (speech + beeps go to whatever audio output the tablet uses, e.g. Bluetooth earbuds) ----------
+const V={on:false,ac:null,keep:null,busyTill:0,lastT:0,lastSay:0,task:null,dir:null,said:null,beepAt:0,
+ lvl:{side:false,tongue:false},cand:{side:0,tongue:0},allSaid:false,lastDir:{}};
+const synth=window.speechSynthesis||null;
+function sayAmt(inch){
+ if(S.unit==='cm'){const c=Math.round(Math.abs(inch)*2.54*2)/2;return (c%1?c.toFixed(1):String(c))+' centimeters'}
+ const v=Math.abs(inch);
+ let w=Math.floor(v),e=Math.round((v-w)*8);if(e===8){w++;e=0}
+ const fr=['','an eighth','a quarter','3 eighths','a half','5 eighths','3 quarters','7 eighths'][e];
+ if(!w)return fr?fr+' inch':'zero';
+ return w+(fr?' and '+fr:'')+(w===1&&!fr?' inch':' inches');
+}
+// round the remaining amount to steps worth announcing: whole inches when far, eighths when close
+const stepSize=inch=>inch>4?1:inch>1.5?0.25:0.125;
+const step=inch=>Math.round(inch/stepSize(inch))*stepSize(inch);
+function speak(text,urgent){
+ if(!V.on||!synth)return;
+ if(urgent)synth.cancel();
+ text=text.charAt(0).toUpperCase()+text.slice(1);
+ const u=new SpeechSynthesisUtterance(text);
+ u.rate=parseFloat(S.vrate)||1;u.lang=document.documentElement.lang||'en';
+ const words=text.split(/\s+/).length;
+ V.busyTill=performance.now()+400+words*380/u.rate;
+ u.onend=()=>{V.busyTill=performance.now()+150};
+ // Chrome on Android can drop an utterance queued right after cancel()
+ if(urgent)setTimeout(()=>synth.speak(u),60);else synth.speak(u);
+ V.lastSay=performance.now();
+}
+const busy=()=>performance.now()<V.busyTill||(synth&&synth.speaking);
+function tone(freq,dur,vol=0.25,at=0){
+ const ac=V.ac;if(!ac||S.vsound==='voice'&&freq<1000)return;
+ const t=ac.currentTime+at,o=ac.createOscillator(),gn=ac.createGain();
+ o.frequency.value=freq;o.type='sine';
+ gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(vol,t+0.01);gn.gain.setValueAtTime(vol,t+dur-0.03);gn.gain.linearRampToValueAtTime(0,t+dur);
+ o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+dur+0.02);
+}
+const chime=()=>{tone(1320,0.16,0.3);tone(1760,0.3,0.3,0.17)};
+function instr(task,c,prefix){
+ const p=prefix?prefix+' ':'',cap=/\.\s$/.test(p);
+ const t=task==='side'?'raise the '+c.lo+' side, '+sayAmt(c.side)+'.':(c.jdir==='raise'?'raise':'lower')+' the tongue jack, '+sayAmt(c.tong)+'.';
+ return p+(cap?t.charAt(0).toUpperCase()+t.slice(1):t);
+}
+function coach(c){
+ if(!V.on)return;
+ const now=performance.now();
+ if(now-V.lastT<200)return;V.lastT=now;
+ if(!c){V.task=null;return}
+ const amt={side:c.side,tongue:c.tong},dirOf={side:c.lo,tongue:c.jdir};
+ const exitTol=c.tolIn+Math.max(c.tolIn*0.5,0.125);
+ const reached=[];
+ // debounce each axis so sensor wobble while jacking doesn't flip level on and off
+ for(const ax of ['side','tongue']){
+  const want=V.lvl[ax]?amt[ax]<=exitTol:amt[ax]<=c.tolIn;
+  if(want===V.lvl[ax]){V.cand[ax]=0;continue}
+  if(!V.cand[ax])V.cand[ax]=now;
+  if(now-V.cand[ax]>(want?600:900)){V.lvl[ax]=want;V.cand[ax]=0;if(want)reached.push(ax)}
+ }
+ const f=S.vfocus;
+ let task=f==='side'?(V.lvl.side?null:'side'):f==='tongue'?(V.lvl.tongue?null:'tongue'):(!V.lvl.side?'side':!V.lvl.tongue?'tongue':null);
+ const watched=f==='auto'?['side','tongue']:[f];
+ const hit=reached.filter(a=>watched.includes(a));
+ if(hit.length){
+  chime();
+  const name={side:'Side to side',tongue:'Tongue'};
+  // right after Start, "Stop" would be odd: nobody is moving anything yet
+  const stop=V.task==='init'?'':'Stop. ';
+  let msg=task?stop+name[hit[0]]+' is level. ':stop+(f==='auto'?'Trailer':name[f])+' is level.';
+  if(task)msg+=instr(task,c,task==='tongue'&&hit[0]==='side'?'Next,':'');
+  setTimeout(()=>speak(msg,true),500);
+  V.task=task;V.dir=task?dirOf[task]:null;if(task)V.lastDir[task]=V.dir;V.said=task?step(amt[task]):null;V.allSaid=!task;V.busyTill=now+3500;
+  return;
+ }
+ if(!task){
+  if(V.task&&!V.allSaid){speak(f==='auto'?'Trailer is level.':'Level.',true);V.allSaid=true}
+  V.task=null;return;
+ }
+ V.allSaid=false;
+ const a=amt[task],d=dirOf[task],q=step(a);
+ if(task!==V.task){
+  // coming back to an axis from the other side of level means it was pushed past
+  const past=V.lastDir[task]&&V.lastDir[task]!==d;
+  speak(instr(task,c,past?'Too far.':''),V.task!=='init');V.lastDir[task]=d;
+  V.task=task;V.dir=d;V.said=q;return;
+ }
+
+ if(d!==V.dir){
+  V.lastDir[task]=d;
+  // went past level: the other side is now low, or the jack must go the other way
+  speak(instr(task,c,'Too far.'),true);
+  V.dir=d;V.said=q;return;
+ }
+ // closing-in beeps inside 1.5 inches, faster as it gets closer
+ if(S.vsound==='both'&&a<1.5&&!busy()&&now>=V.beepAt){
+  tone(880,0.07,0.22);
+  const k=Math.max(0,Math.min(1,(a-c.tolIn)/(1.5-c.tolIn)));
+  V.beepAt=now+150+k*850;
+ }
+ const rem=parseFloat(S.vrem)*1000;
+ if(busy())return;
+ // 0.75 of a step of real change, so wobble near a rounding edge doesn't make it chatter
+ if(q!==V.said&&now-V.lastSay>1600&&Math.abs(a-V.said)>=0.75*stepSize(a)){
+  speak(sayAmt(q)+'.');V.said=q;return;
+ }
+ if(rem&&now-V.lastSay>rem){speak(instr(task,c,''));V.said=q}
+}
+// a near-silent tone keeps Bluetooth audio awake so the first word isn't clipped
+function keepAlive(on){
+ if(!V.ac)return;
+ if(on&&!V.keep){const o=V.ac.createOscillator(),gn=V.ac.createGain();o.frequency.value=40;gn.gain.value=0.0015;o.connect(gn).connect(V.ac.destination);o.start();V.keep=o}
+ if(!on&&V.keep){V.keep.stop();V.keep=null}
+}
+function voiceUI(){
+ $('bVoice').textContent=V.on?'Stop voice cues':'Start voice cues';
+ $('bVoice').setAttribute('aria-pressed',String(V.on));
+ if(!synth)$('vinfo').textContent='This browser has no speech voice, so only beeps will play.';
+}
+$('bVoice').addEventListener('click',()=>{
+ V.on=!V.on;
+ if(V.on){
+  try{V.ac=V.ac||new (window.AudioContext||window.webkitAudioContext)();V.ac.resume()}catch(e){}
+  keepAlive(true);
+  V.task='init';V.dir=null;V.said=null;V.allSaid=false;V.lastDir={};V.lvl={side:false,tongue:false};V.cand={side:0,tongue:0};V.lastSay=0;
+  if(synth)synth.cancel();
+  speak('Voice cues on.');V.busyTill=performance.now()+1500;
+  if(!lock)wake();
+ }else{keepAlive(false);if(synth)synth.cancel()}
+ voiceUI();
+});
+$('bTest').addEventListener('click',()=>{
+ const was=V.on;V.on=true;
+ try{V.ac=V.ac||new (window.AudioContext||window.webkitAudioContext)();V.ac.resume()}catch(e){}
+ chime();setTimeout(()=>{speak('Testing. If you hear this in your earbuds, you are set.',true);V.on=was},450);
+});
 
 function onMotion(e){
  const a=e.accelerationIncludingGravity;
@@ -221,7 +385,7 @@ function loop(){render();requestAnimationFrame(loop)}
 function msgs(){
  const m=[];
  if(!window.isSecureContext)m.push('<div class="note warn"><b>Tilt sensor is blocked on this address.</b> Chrome only shares motion data with secure pages. On the tablet, open <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code>, add <code>'+location.origin.replace(/[<>&"]/g,'')+'</code>, set it to Enabled and relaunch Chrome.</div>');
- if(demo)m.push('<div class="note">No tilt sensor found here, so this is a demo: drag on the trailer to tilt it.</div>');
+ if(demo)m.push('<div class="note">No tilt sensor found here, so this is a demo: drag inside the orange dashed box to tilt it.</div>');
  $('msgs').innerHTML=m.join('');
 }
 
@@ -261,7 +425,7 @@ $('bFull').addEventListener('click',()=>{try{document.fullscreenElement?document
 // settings
 const conv=f=>v=>Math.round(v*f*100)/100;
 function setUI(){
- for(const k of ['mount','dir','unit','tol','track','jack'])$(k).value=S[k];
+ for(const k of ['mount','dir','unit','tol','track','jack','vfocus','vsound','vrate','vrem'])$(k).value=S[k];
  $('dirL').firstChild.textContent=DIRL[S.mount]+' ';
  document.querySelectorAll('.u').forEach(e=>e.textContent=S.unit);
  $('where').textContent='Top view, front of trailer at top. '+($('mount').selectedOptions[0].text)+'.';
@@ -272,6 +436,10 @@ for(const k of ['mount','dir','tol','track','jack'])$(k).addEventListener('chang
  if(k==='dir'&&S.dir!=='learn')S.fwd=null;
  zinfo();
  save();setUI();
+});
+for(const k of ['vfocus','vsound','vrate','vrem'])$(k).addEventListener('change',e=>{
+ S[k]=e.target.value;save();
+ if(k==='vfocus'){V.task='init';V.allSaid=false}
 });
 $('unit').addEventListener('change',e=>{
  const to=e.target.value;if(to===S.unit)return;
@@ -295,7 +463,7 @@ if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&typeof DeviceMotionEvent!=='und
 }
 
 setTimeout(()=>{if(!last){demo=true;dP=1.2;dR=-0.8;msgs()}},2500);
-setUI();zinfo();msgs();loop();
+setUI();zinfo();msgs();voiceUI();loop();
 }
 </script>
 </body>
