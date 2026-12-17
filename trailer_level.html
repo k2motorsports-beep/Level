@@ -177,7 +177,7 @@ const KNOWN={
  wall:{front:{f:[0,0,1]},rear:{f:[0,0,-1]},left:{r:[0,0,-1]},right:{r:[0,0,1]}}
 };
 
-let g=null,last=0,jolt=0,H=null,bubD=99,LV={s:false,f:false},demo=false,dP=0,dR=0,zeroing=null;
+let g=null,last=0,jolt=0,H=null,bubD=99,far=1,LV={s:false,f:false},demo=false,dP=0,dR=0,zeroing=null;
 
 function snapUp(v){
  const a=v.map(Math.abs),i=a.indexOf(Math.max(...a)),u=[0,0,0];u[i]=Math.sign(v[i])||1;return u;
@@ -234,6 +234,8 @@ function render(){
  $('bub').setAttribute('stroke',sOk&&fOk?'var(--ok)':'var(--act)');
  const lo=r>0?'driver':'curb';
  // largest adjustment shown: beyond this, the trailer needs moving, not more blocks or jack
+ // 1 at or past the limits (6 in side, 30 in tongue), 0 below 4 in and 25 in
+ const cl=x=>Math.max(0,Math.min(1,x));far=Math.max(fo?0:cl((side-4)/(MAXS-4)),cl((tong-25)/(MAXT-25)));
  const fS=side>MAXS?'over '+fmt(MAXS):fmt(side),fT=tong>MAXT?'over '+fmt(MAXT):fmt(tong);
  $('tL').textContent=fo?'':sOk?'Level':(lo==='driver'?fS:'');
  $('tR').textContent=fo?'':sOk?'Level':(lo==='curb'?fS:'');
@@ -398,8 +400,10 @@ function onMotion(e){
  if(g&&jolt<15&&(Math.abs(len(v)-len(g))>1.5||dot(norm(v),norm(g))<0.9976)){jolt++;last=now;return}
  jolt=0;
  // time-based smoothing, about S.smooth seconds to settle most of the way
- // fast (0.25 s) while the bubble is outside the bullseye, your Smoothing setting once it is inside
- const slow=parseFloat(S.smooth)||1.5,k=Math.max(0,Math.min(1,(bubD-14)/12)),tau=slow+(0.25-slow)*k;
+ // quicker (0.25 s) while the bubble is outside the bullseye, your Smoothing setting once it is inside
+ const slow=parseFloat(S.smooth)||1.5,k=Math.max(0,Math.min(1,(bubD-14)/12)),tau0=slow+(0.25-slow)*k;
+ // near the limits respond almost at once (0.08 s); back under 25 in / 4 in the normal speeds return
+ const tau=tau0+(0.08-tau0)*far;
  g=g?g.map((x,i)=>x+(1-Math.exp(-dt/tau))*(v[i]-x)):v;
  last=performance.now();
  if(demo){demo=false;msgs()}
