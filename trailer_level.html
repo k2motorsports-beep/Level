@@ -143,6 +143,18 @@ ol{padding-left:20px;margin:6px 0}
 <p class="sub" id="measTxt"></p>
 <p class="sub" id="learnTxt">For a tablet on an angled wall: on level ground tap <b>Set zero</b>. Then raise the tongue jack until the nose is a few inches high (about 1.5&deg; or more) and tap <b>Learn front</b>. Lower it again and you're done.</p>
 <div class="row"><button id="bLearn">Learn front (nose raised)</button></div>
+<p class="sub"><b>No level spot?</b> Measure how the trailer sits right now with a bubble level or a phone level app on the floor, enter the angles, and tap <b>Set zero from these angles</b>. Hold still while it reads. On an angled wall, do Learn front after this.</p>
+<div class="two">
+<label><span>Front to back (&deg;)</span>
+ <input id="refP" type="number" inputmode="decimal" step="0.1" min="0" value="0"></label>
+<label><span>&nbsp;</span>
+ <select id="refPd"><option value="high">Nose high</option><option value="low">Nose low</option></select></label>
+<label><span>Side to side (&deg;)</span>
+ <input id="refR" type="number" inputmode="decimal" step="0.1" min="0" value="0"></label>
+<label><span>&nbsp;</span>
+ <select id="refRd"><option value="curb">Curb side high</option><option value="driver">Driver side high</option></select></label>
+</div>
+<div class="row"><button id="bRef">Set zero from these angles</button></div>
 </details>
 
 <details>
@@ -182,18 +194,32 @@ let g=null,last=0,jolt=0,H=null,bubD=99,far=1,LV={s:false,f:false},demo=false,dP
 function snapUp(v){
  const a=v.map(Math.abs),i=a.indexOf(Math.max(...a)),u=[0,0,0];u[i]=Math.sign(v[i])||1;return u;
 }
-function angles(){
- if(demo)return{p:dP,r:dR,ok:true};
- if(!g)return null;
- const up=S.up?norm(S.up):(S.mount==='flat'?[0,0,1]:snapUp(g));
+// the trailer's level front (F) and curb-side (R) directions, given which way is truly up
+function axes(up){
  let k;
  if(S.dir==='learn'){if(!S.fwd)return{need:true};k={f:S.fwd}}else k=KNOWN[S.mount][S.dir];
  const v=k.f||k.r;
  const h=[v[0]-up[0]*dot(v,up),v[1]-up[1]*dot(v,up),v[2]-up[2]*dot(v,up)];
  if(len(h)<0.5)return{bad:true};
- let F,R;
- if(k.f){F=norm(h);R=cross(F,up)}else{R=norm(h);F=cross(up,R)}
- const a=norm(g);
+ if(k.f){const F=norm(h);return{F,R:cross(F,up)}}
+ const R=norm(h);return{F:cross(up,R),R};
+}
+// zero without a level spot: find "up" so that the reading a gives the angles the user measured
+function solveUp(a,P,Rr){
+ a=norm(a);let U=a;
+ const sp=Math.sin(P*Math.PI/180),sr=Math.sin(Rr*Math.PI/180);
+ for(let i=0;i<8;i++){
+  const X=axes(U);if(!X.F)return null;
+  U=norm([0,1,2].map(j=>a[j]-sp*X.F[j]-sr*X.R[j]));
+ }
+ return U;
+}
+function angles(){
+ if(demo)return{p:dP,r:dR,ok:true};
+ if(!g)return null;
+ const up=S.up?norm(S.up):(S.mount==='flat'?[0,0,1]:snapUp(g));
+ const X=axes(up);if(!X.F)return X;
+ const {F,R}=X,a=norm(g);
  // the accelerometer reads "up" (+9.8 on z lying flat); an axis that rises picks up a positive share of it
  return{p:asinD(dot(a,F)),r:asinD(dot(a,R)),ok:true};
 }
@@ -214,12 +240,13 @@ function render(){
  const A=angles();
  const st=$('status');
  if(!A){return}
- if(A.need){if(!render.o){$('setD').open=true;render.o=1}st.textContent=S.up?'Setup needed: raise the nose and tap Learn front':'Setup needed: on level ground, tap Set zero';st.className='status act';return}
+ if(A.need){if(!render.o){$('setD').open=true;render.o=1}st.textContent=(S.up||S.ref)?'Setup needed: raise the nose and tap Learn front':'Setup needed: on level ground, tap Set zero';st.className='status act';return}
  if(A.bad){st.textContent='Check setup: mounting and direction don\'t match how the tablet sits';st.className='status act';return}
  // hold the shown reading until it really moves, so the numbers don't flicker
  const DB=demo?0:0.04;
  if(!H)H={p:A.p,r:A.r};
- if(Math.abs(A.p-H.p)>DB)H.p=A.p;if(Math.abs(A.r-H.r)>DB)H.r=A.r;
+ // a small offset that stays put for about a second is real, so let it through too
+ for(const q of ['p','r']){const d=A[q]-H[q];if(Math.abs(d)>DB){H[q]=A[q];H['n'+q]=0}else if(Math.abs(d)>0.005&&Math.sign(d)===Math.sign(H['d'+q]||0)){if(++H['n'+q]>60){H[q]=A[q];H['n'+q]=0}}else H['n'+q]=0;H['d'+q]=d}
  const p=H.p,r=H.r;
  const trackIn=S.unit==='cm'?S.track/2.54:S.track, jackIn=S.unit==='cm'?S.jack/2.54:S.jack, tolIn=S.unit==='cm'?S.tol/2.54:S.tol;
  const side=trackIn*Math.tan(Math.abs(r)*Math.PI/180);
@@ -420,7 +447,7 @@ function msgs(){
  $('msgs').innerHTML=m.join('');
 }
 
-function zinfo(){$('zinfo').textContent=(S.up?'Zero is set from your level-ground calibration.':'No zero set: reading assumes the tablet sits square to the trailer.')+(S.dir==='learn'?(S.fwd?' Front direction learned.':' Front direction not learned yet.'):'')}
+function zinfo(){$('zinfo').textContent=(S.ref?'Zero is set from the angles you entered.':S.up?'Zero is set from your level-ground calibration.':'No zero set: reading assumes the tablet sits square to the trailer.')+(S.dir==='learn'?(S.fwd?' Front direction learned.':' Front direction not learned yet.'):'')}
 
 function collect(btn,done){
  if(!g){$('zinfo').textContent='No sensor data yet.';return}
@@ -434,18 +461,29 @@ function collect(btn,done){
 }
 $('bZero').addEventListener('click',()=>{
  if(demo){dP=0;dR=0;return}
- collect($('bZero'),v=>{S.up=v;save();zinfo()});
+ collect($('bZero'),v=>{S.up=v;S.ref=null;save();zinfo()});
 });
 $('bLearn').addEventListener('click',()=>{
  if(demo)return;
- if(!S.up){$('zinfo').textContent='Set zero on level ground first.';return}
+ if(!S.up&&!S.ref){$('zinfo').textContent='Set zero first (on level ground, or from known angles).';return}
  collect($('bLearn'),v=>{
-  const up=S.up,d=dot(v,up),h=[v[0]-up[0]*d,v[1]-up[1]*d,v[2]-up[2]*d];
+  // the change from the zero reading is the nose going up
+  const up=S.ref?S.ref.g:S.up,d=dot(v,up),h=[v[0]-up[0]*d,v[1]-up[1]*d,v[2]-up[2]*d];
   if(len(h)<0.025){$('zinfo').textContent='Not enough tilt. Raise the nose more (about 1.5\u00b0) and try again.';return}
-  S.fwd=norm(h);S.dir='learn';save();setUI();zinfo();
+  S.fwd=norm(h);S.dir='learn';if(S.ref)S.up=solveUp(S.ref.g,S.ref.p,S.ref.r);save();setUI();zinfo();
  });
 });
-$('bClear').addEventListener('click',()=>{S.up=null;save();zinfo()});
+$('bClear').addEventListener('click',()=>{S.up=null;S.ref=null;save();zinfo()});
+$('bRef').addEventListener('click',()=>{
+ if(demo)return;
+ const P=(parseFloat($('refP').value)||0)*($('refPd').value==='low'?-1:1),R=(parseFloat($('refR').value)||0)*($('refRd').value==='driver'?-1:1);
+ if(Math.abs(P)>15||Math.abs(R)>15){$('zinfo').textContent='Angles over 15\u00b0 look wrong. Check them and try again.';return}
+ collect($('bRef'),v=>{
+  S.ref={g:v,p:P,r:R};
+  S.up=solveUp(v,P,R);save();zinfo();
+  if(!S.up&&S.dir==='learn')$('zinfo').textContent='Angles saved. Now raise the nose a few inches and tap Learn front.';
+ });
+});
 
 let lock=null;
 async function wake(){try{lock=await navigator.wakeLock.request('screen');$('bWake').textContent='Screen stays on';lock.addEventListener('release',()=>{$('bWake').textContent='Keep screen on'})}catch(e){$('bWake').textContent='Screen lock not available'}}
@@ -485,8 +523,9 @@ function setUI(){
 }
 for(const k of ['mount','dir','tol','track','jack'])$(k).addEventListener('change',e=>{
  S[k]=['tol','track','jack'].includes(k)?Math.max(0,parseFloat(e.target.value)||0):e.target.value;
- if(k==='mount'){S.up=null;S.fwd=null}
+ if(k==='mount'){S.up=null;S.fwd=null;S.ref=null}
  if(k==='dir'&&S.dir!=='learn')S.fwd=null;
+ if(k==='dir'&&S.ref)S.up=solveUp(S.ref.g,S.ref.p,S.ref.r);
  zinfo();
  save();setUI();
 });
